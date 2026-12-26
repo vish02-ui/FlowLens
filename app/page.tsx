@@ -162,9 +162,8 @@ function tightestStep(steps: ComputedStep[]): ComputedStep {
 
 function verdictSentence(steps: ComputedStep[]): string {
   const tightest = tightestStep(steps);
-  const overThreshold = steps.some((step) => step.utilization > 0.85);
 
-  if (!overThreshold) {
+  if (tightest.utilization <= 0.85) {
     return `The workflow has headroom. ${tightest.name} is the tightest step at ${formatPercent(tightest.utilization)} utilization.`;
   }
 
@@ -172,12 +171,11 @@ function verdictSentence(steps: ComputedStep[]): string {
     return `${tightest.name} is the bottleneck because it has no weekly capacity, and the backlog grows by about ${formatNumber(Math.round(tightest.itemsPerWeek))} items a week.`;
   }
 
-  const backlog = Math.round(tightest.backlogGrowth);
   if (tightest.utilization > 1) {
-    return `${tightest.name} is the bottleneck at ${formatPercent(tightest.utilization)} utilization, and the backlog grows by about ${formatNumber(backlog)} items a week.`;
+    return `${tightest.name} is the bottleneck at ${formatPercent(tightest.utilization)} utilization, and the backlog grows by about ${formatNumber(Math.round(tightest.backlogGrowth))} items a week.`;
   }
 
-  return `${tightest.name} is the bottleneck at ${formatPercent(tightest.utilization)} utilization, and the backlog grows by about ${formatNumber(Math.max(backlog, 0))} items a week.`;
+  return `${tightest.name} is the tightest step at ${formatPercent(tightest.utilization)} utilization, close to capacity. The backlog is not growing, but there is little room for a busy week.`;
 }
 
 function automationLabel(scope: number): string {
@@ -194,7 +192,7 @@ export default function Home() {
 
   const computed = useMemo(() => steps.map(computeStep), [steps]);
   const bottleneck = tightestStep(computed);
-  const hasBottleneck = computed.some((step) => step.utilization > 0.85);
+  const hasBottleneck = bottleneck.utilization > 1;
   const ranked = useMemo(() => {
     return [...computed].sort((a, b) => {
       const aPayback = a.paybackMonths ?? Number.POSITIVE_INFINITY;
@@ -222,18 +220,25 @@ export default function Home() {
     setNextId(6);
   }
 
-  function addStep() {
+  function addStepAfter(id: number) {
     if (steps.length >= MAX_STEPS) return;
-    setSteps((current) => [
-      ...current,
-      { id: nextId, name: "New step", ...NEW_STEP_DEFAULTS },
-    ]);
-    setNextId((id) => id + 1);
+    setSteps((current) => {
+      const index = current.findIndex((step) => step.id === id);
+      if (index === -1) return current;
+      const next = [...current];
+      next.splice(index + 1, 0, {
+        id: nextId,
+        name: "New step",
+        ...NEW_STEP_DEFAULTS,
+      });
+      return next;
+    });
+    setNextId((currentId) => currentId + 1);
   }
 
-  function removeStep() {
+  function removeStep(id: number) {
     if (steps.length <= MIN_STEPS) return;
-    setSteps((current) => current.slice(0, -1));
+    setSteps((current) => current.filter((step) => step.id !== id));
   }
 
   function focusStep(id: number) {
@@ -272,6 +277,11 @@ export default function Home() {
           <p>
             Each step shows how much work arrives each week compared with how
             much the team can finish. That share is called utilization.
+          </p>
+          <p>
+            Volumes differ by step on purpose: one permit needs several
+            inspections, and not every application reaches issuance, so later
+            steps see fewer items than Intake.
           </p>
           <p>
             The step with the highest utilization is the bottleneck, the place
@@ -515,6 +525,25 @@ export default function Home() {
                   {formatMoney(step.annualCost)}
                 </span>
               </p>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => addStepAfter(step.id)}
+                  disabled={steps.length >= MAX_STEPS}
+                  className="rounded-md border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  + Add step after
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeStep(step.id)}
+                  disabled={steps.length <= MIN_STEPS}
+                  className="rounded-md border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Remove
+                </button>
+              </div>
             </article>
           );
         })}
@@ -564,7 +593,10 @@ export default function Home() {
       </section>
 
       <footer className="mt-auto flex flex-col gap-4 border-t border-line pt-5 text-sm text-muted">
-        <p>Capacity assumes 37.5 productive hours per person per week.</p>
+        <p>
+          Capacity assumes 37.5 productive hours per person per week. Annual
+          cost reflects the work arriving at each step.
+        </p>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -572,22 +604,6 @@ export default function Home() {
             className="rounded-md border border-line bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-accent"
           >
             Reset
-          </button>
-          <button
-            type="button"
-            onClick={addStep}
-            disabled={steps.length >= MAX_STEPS}
-            className="rounded-md bg-accent px-3 py-2 text-sm font-medium text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Add step
-          </button>
-          <button
-            type="button"
-            onClick={removeStep}
-            disabled={steps.length <= MIN_STEPS}
-            className="rounded-md border border-line bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Remove step
           </button>
         </div>
       </footer>
