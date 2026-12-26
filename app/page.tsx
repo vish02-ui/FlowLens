@@ -464,7 +464,7 @@ export default function Home() {
                     />
                   </label>
                   <NumberField
-                    label="One-time cost"
+                    label="Cost to automate (one-time)"
                     value={step.automationCost}
                     min={0}
                     prefix="$"
@@ -528,7 +528,7 @@ export default function Home() {
           <div className="hidden grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] gap-3 border-b border-line px-4 py-3 text-xs font-medium uppercase tracking-wide text-muted sm:grid">
             <span>Step</span>
             <span>Saving / year</span>
-            <span>One-time cost</span>
+            <span>Cost to automate (one-time)</span>
             <span>Payback</span>
           </div>
           <ol>
@@ -550,7 +550,7 @@ export default function Home() {
                   {formatMoney(step.savingPerYear)}
                 </p>
                 <p className="text-sm text-foreground">
-                  <span className="text-muted sm:hidden">One-time cost: </span>
+                  <span className="text-muted sm:hidden">Cost to automate (one-time): </span>
                   {formatMoney(step.automationCost)}
                 </p>
                 <p className="text-sm text-foreground">
