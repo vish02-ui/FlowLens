@@ -30,3 +30,22 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
 }
+
+details > summary {
+  list-style: none;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary::before {
+  content: "▸";
+  display: inline-block;
+  margin-right: 0.5rem;
+  color: var(--accent);
+}
+
+details[open] > summary::before {
+  content: "▾";
+}

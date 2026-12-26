@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 type Step = {
   id: number;
@@ -180,9 +180,17 @@ function verdictSentence(steps: ComputedStep[]): string {
   return `${tightest.name} is the bottleneck at ${formatPercent(tightest.utilization)} utilization, and the backlog grows by about ${formatNumber(Math.max(backlog, 0))} items a week.`;
 }
 
+function automationLabel(scope: number): string {
+  const percent = Math.round(scope * 100);
+  if (percent === 0) return "None of this work is marked as automatable";
+  return `About ${percent}% of this work could be automated`;
+}
+
 export default function Home() {
   const [steps, setSteps] = useState<Step[]>(cloneSeed);
   const [nextId, setNextId] = useState(6);
+  const [highlightedId, setHighlightedId] = useState<number | null>(null);
+  const highlightTimer = useRef<number | null>(null);
 
   const computed = useMemo(() => steps.map(computeStep), [steps]);
   const bottleneck = tightestStep(computed);
@@ -194,6 +202,14 @@ export default function Home() {
       return aPayback - bPayback;
     });
   }, [computed]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimer.current !== null) {
+        window.clearTimeout(highlightTimer.current);
+      }
+    };
+  }, []);
 
   function updateStep(id: number, patch: Partial<Step>) {
     setSteps((current) =>
@@ -220,8 +236,21 @@ export default function Home() {
     setSteps((current) => current.slice(0, -1));
   }
 
+  function focusStep(id: number) {
+    const card = document.getElementById(`step-card-${id}`);
+    card?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightedId(id);
+    if (highlightTimer.current !== null) {
+      window.clearTimeout(highlightTimer.current);
+    }
+    highlightTimer.current = window.setTimeout(() => {
+      setHighlightedId(null);
+      highlightTimer.current = null;
+    }, 2000);
+  }
+
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[1440px] flex-col gap-8 px-4 py-8 sm:px-6">
+    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-semibold tracking-tight text-foreground">
           FlowLens
@@ -230,6 +259,37 @@ export default function Home() {
           Find where your workflow jams, and where automation pays back first.
         </p>
       </header>
+
+      <details className="rounded-xl border border-line bg-card px-5 py-4">
+        <summary className="cursor-pointer text-base font-medium text-foreground">
+          How this demo works
+        </summary>
+        <div className="mt-4 flex flex-col gap-3 text-sm leading-relaxed text-foreground">
+          <p>
+            This demo follows a government permit from start to finish: Intake,
+            Review, Inspections, Issue, and Closeout.
+          </p>
+          <p>
+            Each step shows how much work arrives each week compared with how
+            much the team can finish. That share is called utilization.
+          </p>
+          <p>
+            The step with the highest utilization is the bottleneck, the place
+            where work piles up. If utilization is over 100%, more work arrives
+            than the team can finish, so the waiting pile grows every week.
+          </p>
+          <p>
+            Drag the automation slider on any step to estimate how much of the
+            hands-on work automation could take away. The ranked list below
+            shows where automation pays back fastest.
+          </p>
+          <p>Try it: add people to the bottleneck step and watch the jam move.</p>
+          <p>
+            Capacity assumes 37.5 productive hours per person per week. Every
+            number is editable. Reset restores the demo.
+          </p>
+        </div>
+      </details>
 
       <section
         aria-live="polite"
@@ -242,28 +302,98 @@ export default function Home() {
         {verdictSentence(computed)}
       </section>
 
-      <section
-        aria-label="Workflow steps"
-        className="flex flex-col gap-3 lg:flex-row lg:items-stretch lg:gap-2 lg:overflow-x-auto lg:pb-2"
-      >
-        {computed.map((step, index) => {
+      <section aria-label="Workflow flow" className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold text-foreground">The workflow</h2>
+        <div className="flex flex-col items-stretch gap-2 rounded-xl border border-line bg-card p-4 md:flex-row md:flex-nowrap md:items-stretch md:justify-start md:overflow-x-auto">
+          <FlowCap label="Start" />
+          <FlowArrow />
+          {computed.map((step, index) => {
+            const isBottleneck = hasBottleneck && step.id === bottleneck.id;
+            const overCapacity = step.utilization > 1;
+            const barWidth = Number.isFinite(step.utilization)
+              ? Math.min(step.utilization, 1) * 100
+              : 100;
+
+            return (
+              <Fragment key={step.id}>
+                <button
+                  type="button"
+                  onClick={() => focusStep(step.id)}
+                  className={`flex w-full flex-col gap-2 rounded-xl border px-3 py-3 text-left transition-colors md:w-[118px] md:shrink-0 ${
+                    isBottleneck
+                      ? "border-accent bg-accent text-white"
+                      : "border-line bg-background text-foreground hover:border-accent"
+                  }`}
+                >
+                  <span className="text-sm font-semibold leading-tight">
+                    {step.name}
+                  </span>
+                  {isBottleneck ? (
+                    <span className="w-fit rounded-full bg-white px-1.5 py-0.5 text-[10px] font-medium text-accent">
+                      Bottleneck
+                    </span>
+                  ) : null}
+                  <span
+                    className={`text-sm ${
+                      isBottleneck
+                        ? "text-white"
+                        : overCapacity
+                          ? "text-danger"
+                          : "text-muted"
+                    }`}
+                  >
+                    {formatPercent(step.utilization)}
+                  </span>
+                  <span
+                    className={`h-1.5 overflow-hidden rounded-full ${
+                      isBottleneck ? "bg-white/30" : "bg-line"
+                    }`}
+                  >
+                    <span
+                      className={`block h-full rounded-full ${
+                        isBottleneck
+                          ? "bg-white"
+                          : overCapacity
+                            ? "bg-danger"
+                            : "bg-accent"
+                      }`}
+                      style={{ width: `${barWidth}%` }}
+                    />
+                  </span>
+                </button>
+                {index < computed.length - 1 ? <FlowArrow /> : null}
+              </Fragment>
+            );
+          })}
+          <FlowArrow />
+          <FlowCap label="End" />
+        </div>
+      </section>
+
+      <section aria-label="Step details" className="grid gap-5 md:grid-cols-2">
+        {computed.map((step) => {
           const isBottleneck = hasBottleneck && step.id === bottleneck.id;
           const overCapacity = step.utilization > 1;
           const barWidth = Number.isFinite(step.utilization)
             ? Math.min(step.utilization, 1) * 100
             : 100;
+          const highlighted = highlightedId === step.id;
 
           return (
-            <Fragment key={step.id}>
-              <article
-                className={`flex w-full flex-col gap-4 rounded-xl border bg-card p-3 shadow-none lg:min-w-[196px] lg:flex-1 lg:p-4 ${
-                  isBottleneck ? "border-2 border-accent" : "border-line"
-                }`}
-              >
-                <div className="flex min-h-6 items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-muted">
-                    Step
-                  </span>
+            <article
+              key={step.id}
+              id={`step-card-${step.id}`}
+              className={`flex flex-col gap-5 rounded-xl border bg-card p-5 transition-shadow ${
+                highlighted
+                  ? "border-accent ring-2 ring-accent"
+                  : isBottleneck
+                    ? "border-accent"
+                    : "border-line"
+              }`}
+            >
+              <div className="flex flex-col gap-2">
+                <div className="flex min-h-6 items-center justify-between gap-3">
+                  <span className="text-xs text-muted">Step name</span>
                   {isBottleneck ? (
                     <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-white">
                       Bottleneck
@@ -273,22 +403,29 @@ export default function Home() {
                 <label className="flex flex-col gap-1">
                   <input
                     aria-label="Step name"
-                    className="w-full rounded-md border border-line bg-white px-2 py-1.5 text-base font-semibold text-foreground outline-none transition-colors focus:border-accent"
+                    className="w-full border-0 border-b border-line bg-transparent px-0 py-1 text-lg font-semibold text-foreground outline-none transition-colors focus:border-accent"
                     value={step.name}
                     onChange={(event) =>
                       updateStep(step.id, { name: event.target.value })
                     }
                   />
                 </label>
+              </div>
 
-                <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <fieldset className="flex flex-col gap-3">
+                  <legend className="text-sm font-medium text-foreground">
+                    The work
+                  </legend>
                   <NumberField
-                    label="Items/week"
+                    label="Items per week"
                     value={step.itemsPerWeek}
-                    onChange={(itemsPerWeek) => updateStep(step.id, { itemsPerWeek })}
+                    onChange={(itemsPerWeek) =>
+                      updateStep(step.id, { itemsPerWeek })
+                    }
                   />
                   <NumberField
-                    label="Min/item"
+                    label="Minutes per item"
                     value={step.minutesPerItem}
                     min={0}
                     onChange={(minutesPerItem) =>
@@ -301,90 +438,84 @@ export default function Home() {
                     min={0}
                     onChange={(people) => updateStep(step.id, { people })}
                   />
+                </fieldset>
+
+                <fieldset className="flex flex-col gap-3">
+                  <legend className="text-sm font-medium text-foreground">
+                    Automation
+                  </legend>
+                  <label className="flex flex-col gap-2">
+                    <span className="text-xs text-muted">
+                      {automationLabel(step.automationScope)}
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={step.automationScope}
+                      aria-label={`Automation scope for ${step.name}`}
+                      onChange={(event) =>
+                        updateStep(step.id, {
+                          automationScope: parseNumber(event.target.value),
+                        })
+                      }
+                      className="w-full accent-accent"
+                    />
+                  </label>
                   <NumberField
-                    label="$/hour"
+                    label="One-time cost"
+                    value={step.automationCost}
+                    min={0}
+                    prefix="$"
+                    onChange={(automationCost) =>
+                      updateStep(step.id, { automationCost })
+                    }
+                  />
+                  <NumberField
+                    label="Cost per hour"
                     value={step.costPerHour}
                     min={0}
                     prefix="$"
-                    onChange={(costPerHour) => updateStep(step.id, { costPerHour })}
-                  />
-                </div>
-
-                <label className="flex flex-col gap-1">
-                  <span className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted">
-                    Automation scope
-                    <span className="normal-case tracking-normal text-foreground">
-                      {formatNumber(step.automationScope, 2)}
-                    </span>
-                  </span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={step.automationScope}
-                    onChange={(event) =>
-                      updateStep(step.id, {
-                        automationScope: parseNumber(event.target.value),
-                      })
+                    onChange={(costPerHour) =>
+                      updateStep(step.id, { costPerHour })
                     }
-                    className="w-full accent-accent"
                   />
-                </label>
+                </fieldset>
+              </div>
 
-                <NumberField
-                  label="Automation cost"
-                  value={step.automationCost}
-                  min={0}
-                  prefix="$"
-                  onChange={(automationCost) =>
-                    updateStep(step.id, { automationCost })
-                  }
-                />
-
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted">Utilization</span>
-                    <span
-                      className={`font-medium ${overCapacity ? "text-danger" : "text-foreground"}`}
-                    >
-                      {formatPercent(step.utilization)}
-                    </span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-line">
-                    <div
-                      className={`h-full rounded-full transition-[width] duration-200 ${
-                        overCapacity ? "bg-danger" : "bg-accent"
-                      }`}
-                      style={{ width: `${barWidth}%` }}
-                    />
-                  </div>
-                  {overCapacity ? (
-                    <p className="text-sm text-danger">
-                      Backlog grows by about{" "}
-                      {formatNumber(Math.round(step.backlogGrowth))} items a week.
-                    </p>
-                  ) : null}
-                </div>
-
-                <p className="mt-auto text-sm text-muted">
-                  Annual cost{" "}
-                  <span className="font-medium text-foreground">
-                    {formatMoney(step.annualCost)}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted">Utilization</span>
+                  <span
+                    className={`font-medium ${overCapacity ? "text-danger" : "text-foreground"}`}
+                  >
+                    {formatPercent(step.utilization)}
                   </span>
-                </p>
-              </article>
-
-              {index < computed.length - 1 ? (
-                <div
-                  aria-hidden="true"
-                  className="flex items-center justify-center text-lg font-medium text-accent lg:w-4 lg:shrink-0"
-                >
-                  <span className="lg:hidden">↓</span>
-                  <span className="hidden lg:inline">→</span>
                 </div>
-              ) : null}
-            </Fragment>
+                <div className="h-2 overflow-hidden rounded-full bg-line">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-200 ${
+                      overCapacity ? "bg-danger" : "bg-accent"
+                    }`}
+                    style={{ width: `${barWidth}%` }}
+                  />
+                </div>
+                {overCapacity ? (
+                  <p className="text-sm text-danger">
+                    Backlog grows by about{" "}
+                    {formatNumber(Math.round(step.backlogGrowth))} items a week.
+                  </p>
+                ) : null}
+              </div>
+
+              <p className="text-sm text-muted">
+                Annual cost{" "}
+                <span className="font-medium text-foreground">
+                  {formatMoney(step.annualCost)}
+                </span>
+              </p>
+            </article>
           );
         })}
       </section>
@@ -464,6 +595,26 @@ export default function Home() {
   );
 }
 
+function FlowCap({ label }: { label: string }) {
+  return (
+    <div className="flex w-full items-center justify-center rounded-xl border border-line bg-background px-3 py-3 text-sm font-medium text-muted md:w-[72px] md:shrink-0">
+      {label}
+    </div>
+  );
+}
+
+function FlowArrow() {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex items-center justify-center text-lg font-medium text-accent md:shrink-0"
+    >
+      <span className="md:hidden">↓</span>
+      <span className="hidden md:inline">→</span>
+    </div>
+  );
+}
+
 function NumberField({
   label,
   value,
@@ -479,12 +630,10 @@ function NumberField({
 }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="whitespace-nowrap text-[11px] font-medium uppercase tracking-wide text-muted">
-        {label}
-      </span>
-      <span className="flex items-center rounded-md border border-line bg-white focus-within:border-accent">
+      <span className="text-xs text-muted">{label}</span>
+      <span className="flex items-center border-b border-line bg-transparent focus-within:border-accent">
         {prefix ? (
-          <span className="pl-2 text-sm text-muted">{prefix}</span>
+          <span className="pr-1 text-sm text-muted">{prefix}</span>
         ) : null}
         <input
           type="number"
@@ -493,7 +642,7 @@ function NumberField({
           step="any"
           value={Number.isFinite(value) ? value : 0}
           onChange={(event) => onChange(parseNumber(event.target.value))}
-          className="w-full bg-transparent px-2 py-1.5 text-sm text-foreground outline-none"
+          className="w-full bg-transparent px-0 py-1.5 text-sm text-foreground outline-none"
         />
       </span>
     </label>
