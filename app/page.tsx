@@ -397,36 +397,116 @@ export default function Home() {
         <summary className="cursor-pointer text-base font-medium text-foreground">
           How this demo works
         </summary>
-        <div className="mt-4 flex flex-col gap-3 text-sm leading-relaxed text-foreground">
-          <p>
-            This demo starts with a government permit workflow. The same math
-            applies to any workflow. Use the preset buttons below to switch
-            between Government permits, Employee onboarding, and Insurance
-            claims. Switching presets resets any edits.
-          </p>
-          <p>
-            Each step shows how much work arrives each week compared with how
-            much the team can finish. That share is called utilization.
-          </p>
-          <p>
-            Volumes differ by step because some steps handle more items than
-            others and not every item reaches the end.
-          </p>
-          <p>
-            The step with the highest utilization is the bottleneck, the place
-            where work piles up. If utilization is over 100%, more work arrives
-            than the team can finish, so the waiting pile grows every week.
-          </p>
-          <p>
-            Drag the automation slider on any step to estimate how much of the
-            hands-on work automation could take away. The ranked list below
-            shows where automation pays back fastest.
-          </p>
-          <p>Try it: add people to the bottleneck step and watch the jam move.</p>
-          <p>
-            Capacity assumes 37.5 productive hours per person per week. Every
-            number is editable. Reset restores the demo.
-          </p>
+        <div className="mt-4 flex flex-col gap-5 text-sm leading-relaxed text-foreground">
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-foreground">What it is</h3>
+            <ul className="flex list-disc flex-col gap-2 pl-5">
+              <li>
+                FlowLens shows where a workflow jams and where automation pays
+                back first.
+              </li>
+              <li>
+                The demo starts with a government permit workflow: Intake,
+                Review, Inspections, Issue, and Closeout. The preset buttons
+                switch to employee onboarding and insurance claims. The same
+                math works for any workflow.
+              </li>
+              <li>
+                Each step compares how much work arrives each week with how much
+                the team can finish. That share is called utilization.
+              </li>
+              <li>
+                The step with the highest utilization over 100% is the
+                bottleneck, where work piles up and the waiting pile grows every
+                week.
+              </li>
+              <li>
+                Volumes differ by step on purpose: some steps handle more items
+                than others, and not every item reaches the end. For example,
+                one permit needs several inspections, and not every application
+                reaches issuance.
+              </li>
+            </ul>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-foreground">
+              What you can do
+            </h3>
+            <ul className="flex list-disc flex-col gap-2 pl-5">
+              <li>
+                Switch presets with the buttons to see the same math on
+                different workflows. Switching resets any edits.
+              </li>
+              <li>
+                Make it yours: rename any step and change any number to model
+                your own workflow. Use “+ Add step after” on any card to insert
+                a step and “Remove” to delete one, between 2 and 8 steps.
+              </li>
+              <li>
+                Drag the automation slider on any step to estimate how much of
+                its hands-on work automation could take away. The ranked list
+                shows where automation pays back fastest.
+              </li>
+              <li>
+                Try it: add people to the bottleneck step and watch the jam
+                move.
+              </li>
+              <li>
+                Everything on the page updates as you type. Reset restores the
+                current preset.
+              </li>
+            </ul>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-foreground">Assumptions</h3>
+            <ul className="flex list-disc flex-col gap-2 pl-5">
+              <li>
+                Capacity assumes 37.5 productive hours per person per week.
+              </li>
+              <li>Annual cost reflects the work arriving at each step.</li>
+              <li>
+                Automation scope is your estimate of how much hands-on work
+                automation could remove. The tool does not guess it for you.
+              </li>
+              <li>
+                The model is deliberately simple: it does not account for wait
+                time between steps, rework, or seasonal swings.
+              </li>
+            </ul>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-foreground">
+              Future scope
+            </h3>
+            <ul className="flex list-disc flex-col gap-2 pl-5">
+              <li>
+                Sub-processes are a direction being explored: break each step
+                into the smaller actions inside it, so the bottleneck can be
+                found within a step, not just between steps. For example, Review
+                contains plan check, correction notice, and resubmittal.
+              </li>
+              <li>
+                Upload a workflow image is another direction being explored:
+                with AI, read the steps from a photo or screenshot of an
+                existing process diagram instead of typing them in.
+              </li>
+              <li>
+                AI-estimated automation potential is also being explored: with
+                AI, estimate each step's automation scope from its
+                sub-processes, since data entry and document handling automate
+                well while judgment calls do not, instead of asking the user to
+                guess one number. The estimate would show its reasoning, so the
+                user can accept or override it.
+              </li>
+              <li>
+                Wait-time modeling is a direction being explored: show how long
+                items sit between steps, not just how overloaded each step is.
+              </li>
+            </ul>
+          </section>
         </div>
       </details>
 
