@@ -26,7 +26,15 @@ const MIN_STEPS = 2;
 const MAX_STEPS = 8;
 const HOURS_PER_PERSON_WEEK = 37.5;
 
-const SEED_STEPS: Step[] = [
+type PresetId = "permits" | "onboarding" | "claims";
+
+type Preset = {
+  id: PresetId;
+  label: string;
+  steps: Step[];
+};
+
+const PERMIT_STEPS: Step[] = [
   {
     id: 1,
     name: "Intake",
@@ -79,6 +87,118 @@ const SEED_STEPS: Step[] = [
   },
 ];
 
+const ONBOARDING_STEPS: Step[] = [
+  {
+    id: 1,
+    name: "Offer & paperwork",
+    itemsPerWeek: 25,
+    minutesPerItem: 45,
+    people: 2,
+    costPerHour: 38,
+    automationScope: 0.65,
+    automationCost: 12000,
+  },
+  {
+    id: 2,
+    name: "IT provisioning",
+    itemsPerWeek: 25,
+    minutesPerItem: 120,
+    people: 1,
+    costPerHour: 52,
+    automationScope: 0.25,
+    automationCost: 45000,
+  },
+  {
+    id: 3,
+    name: "Accounts & access",
+    itemsPerWeek: 25,
+    minutesPerItem: 40,
+    people: 1,
+    costPerHour: 48,
+    automationScope: 0.5,
+    automationCost: 18000,
+  },
+  {
+    id: 4,
+    name: "Training scheduling",
+    itemsPerWeek: 22,
+    minutesPerItem: 30,
+    people: 1,
+    costPerHour: 36,
+    automationScope: 0.45,
+    automationCost: 8000,
+  },
+  {
+    id: 5,
+    name: "First-week check-in",
+    itemsPerWeek: 22,
+    minutesPerItem: 25,
+    people: 2,
+    costPerHour: 44,
+    automationScope: 0.1,
+    automationCost: 6000,
+  },
+];
+
+const CLAIMS_STEPS: Step[] = [
+  {
+    id: 1,
+    name: "Intake",
+    itemsPerWeek: 300,
+    minutesPerItem: 15,
+    people: 3,
+    costPerHour: 32,
+    automationScope: 0.6,
+    automationCost: 25000,
+  },
+  {
+    id: 2,
+    name: "Coverage check",
+    itemsPerWeek: 285,
+    minutesPerItem: 20,
+    people: 3,
+    costPerHour: 40,
+    automationScope: 0.45,
+    automationCost: 45000,
+  },
+  {
+    id: 3,
+    name: "Assessment",
+    itemsPerWeek: 240,
+    minutesPerItem: 95,
+    people: 6,
+    costPerHour: 58,
+    automationScope: 0.15,
+    automationCost: 90000,
+  },
+  {
+    id: 4,
+    name: "Approval",
+    itemsPerWeek: 210,
+    minutesPerItem: 25,
+    people: 3,
+    costPerHour: 62,
+    automationScope: 0.3,
+    automationCost: 55000,
+  },
+  {
+    id: 5,
+    name: "Payment",
+    itemsPerWeek: 195,
+    minutesPerItem: 12,
+    people: 2,
+    costPerHour: 36,
+    automationScope: 0.55,
+    automationCost: 30000,
+  },
+];
+
+const PRESETS: Preset[] = [
+  { id: "permits", label: "Government permits", steps: PERMIT_STEPS },
+  { id: "onboarding", label: "Employee onboarding", steps: ONBOARDING_STEPS },
+  { id: "claims", label: "Insurance claims", steps: CLAIMS_STEPS },
+];
+
 const NEW_STEP_DEFAULTS: Omit<Step, "id" | "name"> = {
   itemsPerWeek: 40,
   minutesPerItem: 30,
@@ -88,8 +208,9 @@ const NEW_STEP_DEFAULTS: Omit<Step, "id" | "name"> = {
   automationCost: 15000,
 };
 
-function cloneSeed(): Step[] {
-  return SEED_STEPS.map((step) => ({ ...step }));
+function cloneSeed(presetId: PresetId): Step[] {
+  const preset = PRESETS.find((item) => item.id === presetId) ?? PRESETS[0];
+  return preset.steps.map((step) => ({ ...step }));
 }
 
 function computeStep(step: Step): ComputedStep {
@@ -185,7 +306,8 @@ function automationLabel(scope: number): string {
 }
 
 export default function Home() {
-  const [steps, setSteps] = useState<Step[]>(cloneSeed);
+  const [presetId, setPresetId] = useState<PresetId>("permits");
+  const [steps, setSteps] = useState<Step[]>(() => cloneSeed("permits"));
   const [nextId, setNextId] = useState(6);
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
   const highlightTimer = useRef<number | null>(null);
@@ -215,8 +337,14 @@ export default function Home() {
     );
   }
 
+  function loadPreset(nextPresetId: PresetId) {
+    setPresetId(nextPresetId);
+    setSteps(cloneSeed(nextPresetId));
+    setNextId(6);
+  }
+
   function reset() {
-    setSteps(cloneSeed());
+    setSteps(cloneSeed(presetId));
     setNextId(6);
   }
 
@@ -271,17 +399,18 @@ export default function Home() {
         </summary>
         <div className="mt-4 flex flex-col gap-3 text-sm leading-relaxed text-foreground">
           <p>
-            This demo follows a government permit from start to finish: Intake,
-            Review, Inspections, Issue, and Closeout.
+            This demo starts with a government permit workflow. The same math
+            applies to any workflow. Use the preset buttons below to switch
+            between Government permits, Employee onboarding, and Insurance
+            claims. Switching presets resets any edits.
           </p>
           <p>
             Each step shows how much work arrives each week compared with how
             much the team can finish. That share is called utilization.
           </p>
           <p>
-            Volumes differ by step on purpose: one permit needs several
-            inspections, and not every application reaches issuance, so later
-            steps see fewer items than Intake.
+            Volumes differ by step because some steps handle more items than
+            others and not every item reaches the end.
           </p>
           <p>
             The step with the highest utilization is the bottleneck, the place
@@ -300,6 +429,27 @@ export default function Home() {
           </p>
         </div>
       </details>
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Workflow presets">
+        {PRESETS.map((preset) => {
+          const active = preset.id === presetId;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => loadPreset(preset.id)}
+              aria-pressed={active}
+              className={
+                active
+                  ? "rounded-md bg-accent px-3 py-2 text-sm font-medium text-white"
+                  : "rounded-md border border-line bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-accent"
+              }
+            >
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
 
       <section
         aria-live="polite"
@@ -325,7 +475,7 @@ export default function Home() {
               : 100;
 
             return (
-              <Fragment key={step.id}>
+              <Fragment key={`${presetId}-${step.id}`}>
                 <button
                   type="button"
                   onClick={() => focusStep(step.id)}
@@ -391,7 +541,7 @@ export default function Home() {
 
           return (
             <article
-              key={step.id}
+              key={`${presetId}-${step.id}`}
               id={`step-card-${step.id}`}
               className={`flex flex-col gap-5 rounded-xl border bg-card p-5 transition-shadow ${
                 highlighted
@@ -563,7 +713,7 @@ export default function Home() {
           <ol>
             {ranked.map((step, index) => (
               <li
-                key={step.id}
+                key={`${presetId}-${step.id}`}
                 className="grid gap-2 border-b border-line px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] sm:items-center sm:gap-3"
               >
                 <div className="flex items-center gap-2">
